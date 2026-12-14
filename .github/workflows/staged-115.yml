@@ -1,0 +1,107 @@
+name: Staged 1.1.15 release
+on:
+  push:
+    branches: [codex/staged-release-115]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.1.15
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49341836618
+          merge-multiple: true
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = 0e7b64c738ad57175de0dc45a1cebe486b44cb9f
+          test "$(gh run view 49341836618 --json headSha -q .headSha)" = "$(git rev-parse HEAD)"
+          files=(dist/MikazsukisPlaylist-{windows-x64-Setup.exe,windows-x64.zip,android.apk,kubuntu-24.04-amd64.deb})
+          sha256sum "${files[@]}"
+          echo 'macOS 安装包正在单独构建，完成后补发。' > notes.md
+          echo >> notes.md
+          cat release-notes/v1.1.15.md >> notes.md
+          gh release create v1.1.15 --verify-tag --latest -t "Mikazsuki's Playlist v1.1.15" -F notes.md "${files[@]}"
+  build-macos:
+    name: Build macOS (DMG)
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Enable macOS desktop
+        run: flutter config --enable-macos-desktop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS release
+        run: flutter build macos --release
+
+      - name: Package macOS DMG
+        run: |
+          mkdir -p dist dmg_staging
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: No .app bundle found"
+            exit 1
+          fi
+          APP_NAME=$(basename "$APP_PATH" .app)
+          BIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Contents/Info.plist")
+          lipo -verify_arch x86_64 arm64 "$APP_PATH/Contents/MacOS/$BIN"
+          cp -R "$APP_PATH" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          for i in 1 2 3; do
+            if hdiutil create -volname "$APP_NAME" -srcfolder dmg_staging -ov -format UDZO "dist/MikazsukisPlaylist-macos.dmg"; then
+              break
+            fi
+            echo "hdiutil attempt $i failed, retrying..."
+            sleep 5
+          done
+          test -f dist/MikazsukisPlaylist-macos.dmg
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mikazsukis-playlist-macos
+          path: dist/MikazsukisPlaylist-macos.dmg
+          if-no-files-found: error
+
+
+  append-mac:
+    needs: [publish, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.1.15
+      - uses: actions/download-artifact@v4
+        with:
+          name: mikazsukis-playlist-macos
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum dist/MikazsukisPlaylist-macos.dmg
+          gh release upload v1.1.15 dist/MikazsukisPlaylist-macos.dmg
+          gh release edit v1.1.15 -F release-notes/v1.1.15.md
