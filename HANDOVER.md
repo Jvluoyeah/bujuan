@@ -33,7 +33,7 @@
 | 取色入口 | [主页面](lib/pages/main/main_page.dart)、[设置](lib/pages/setting/setting_page.dart)、[歌词设置](lib/widgets/player_sheets.dart) | 主题与歌词颜色复用选择器。弹窗内取色区域固定高度，避免 LayoutBuilder 参与固有尺寸计算。用 [小屏测试](test/custom_color_test.dart) 检查 350×640，另需手测软键盘、极长图片和切换页面。 |
 | Windows 托盘 | [Dart 通道](lib/common/windows_tray.dart)、[原生窗口](windows/runner/flutter_window.cpp) | 默认关闭，偏好键 windowsTray。开启后只有成功添加图标才拦截 WM_CLOSE。左键恢复，右键按当前播放状态生成原生菜单，复用快捷键动作。退出先移除图标再关闭。资源管理器重启时重新注册，失败恢复窗口。验证迷你和全屏下返回设置、重启偏好、关闭开关后的退出行为。 |
 | Android 桌面歌词 | [FloatingLyrics.kt](android/app/src/main/kotlin/com/mikazsuki/playlist/FloatingLyrics.kt) | 首帧前视图已有 parent，频繁刷新可能重复 addView。现在复用已挂载视图，按系统版本使用窗口上下文，授权返回后复查权限。临时异常按 200、400、800 毫秒退避，隐藏时取消重试。实机覆盖首次授权、已授权重启、拒绝授权、撤销权限、横竖切换和锁屏恢复。 |
-| Kubuntu 24.04 KDE | [构建工作流](.github/workflows/kubuntu.yml)、[官网](website/index.html) | amd64 DEB 包含菜单入口、图标和运行依赖。安装用 `sudo apt install ./MikazsukisPlaylist-kubuntu-24.04-amd64.deb`。CI 在 X11 下检查进程和可见窗口。WSLg 基础启动不能替代 Plasma Wayland 真机验证。 |
+| Linux (Debian/Ubuntu) amd64 | [构建工作流](.github/workflows/linux-deb.yml)、[官网](website/index.html) | amd64 DEB 包含菜单入口、图标和运行依赖。安装用 `sudo apt install ./MikazsukisPlaylist-linux-amd64.deb`。CI 在 X11 下检查进程和可见窗口。WSLg 基础启动不能替代真机桌面验证。 |
 
 ## 日常开发流程
 
@@ -87,7 +87,7 @@ git push origin "refs/tags/$tag"
 | windows-x64.zip | EXE、flutter_windows.dll、data 及插件齐全 |
 | android.apk | 包名 com.mikazsuki.playlist、版本号、证书指纹、通知图标资源 |
 | macos.dmg | 镜像可挂载、Applications 快捷方式、架构、启动 |
-| kubuntu-24.04-amd64.deb | amd64、依赖、菜单、安装和启动 |
+| linux-amd64.deb | amd64、依赖、菜单、安装和启动 |
 
 ### 3. 平台失败或延迟
 
